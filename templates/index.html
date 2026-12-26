@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Naskala</title>
+  <title>Naskala</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/style.css" />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
+  />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="/logo.png" alt="Logo Naskala" class="brand-logo" />
+        <div>
+         <h1>Naskala</h1>
+        <p class="subtitle">Ringkas materi, tanya jawab cepat, dan hafalkan lewat flashcard 3D.</p>
+      </div>
+      <div class="topbar-actions">
+        <div
+          class="quota-pill"
+          id="quotaBadge"
+          title="Perhitungan lokal jumlah panggil API hari ini. Flip & latihan flashcard memakai 0 request."
+        >
+          <span class="dot"></span>
+          <span>API hari ini: <strong id="quotaCount">0</strong> req</span>
+        </div>
+        <span class="session-badge" id="sessionBadge">Belum ada materi</span>
+        <button type="button" id="resetBtn" class="btn-ghost" hidden>Materi Baru</button>
+        <button
+          type="button"
+          id="themeToggleBtn"
+          class="btn-ghost theme-toggle-btn"
+          aria-label="Ganti mode gelap atau terang"
+          aria-pressed="false"
+        >
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+          <span id="themeLabel">Gelap</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Sidebar Kiri: Upload Materi -->
+      <aside class="card upload-card">
+        <div class="section-head">
+          <h2>1. Materi Kuliah</h2>
+          <span class="pill-soft">PDF / TXT / MD</span>
+        </div>
+
+        <form id="uploadForm">
+          <label class="dropzone" for="fileInput" id="dropzone">
+            <input type="file" id="fileInput" accept=".pdf,.txt,.md" hidden />
+            <div class="dropzone-icon" aria-hidden="true">📄</div>
+            <span class="dropzone-title" id="fileLabel">Tarik file ke sini atau klik untuk memilih</span>
+            <span class="dropzone-hint">Maks. 4 MB • Slide, modul, atau rumus otomatis terbaca</span>
+          </label>
+
+          <div class="page-range-row">
+            <div>
+              <label class="field-label" for="startPage">Hal. Awal</label>
+              <input type="number" id="startPage" min="1" value="1" placeholder="1" />
+            </div>
+            <div>
+              <label class="field-label" for="endPage">Hal. Akhir</label>
+              <input type="number" id="endPage" min="1" value="10" placeholder="10" />
+            </div>
+          </div>
+          <p class="micro-hint">Membaca per 10 halaman jauh lebih cepat & hemat token.</p>
+
+          <label class="field-label" for="notesInput">Atau tempel teks catatan</label>
+          <textarea
+            id="notesInput"
+            rows="4"
+            placeholder="Tempel poin dosen, rangkuman, atau isi slide di sini..."
+          ></textarea>
+
+          <label class="field-label" for="initialPrompt">Perintah awal</label>
+          <input
+            type="text"
+            id="initialPrompt"
+            value="Ringkas materi kuliah ini menjadi poin-poin penting yang paling mudah dipahami."
+          />
+
+          <button type="submit" id="analyzeBtn" class="btn-primary">Analisis Materi</button>
+          <p class="status-msg" id="uploadStatus"></p>
+        </form>
+
+        <div class="active-file-pill" id="activeFilePill" hidden></div>
+      </aside>
+
+      <!-- Workspace Kanan: Tab Chat & Flashcard -->
+      <section class="card workspace-card">
+        <div class="workspace-bar">
+          <div class="segmented-tabs" role="tablist">
+            <button
+              type="button"
+              id="tabChat"
+              class="tab-btn active"
+              role="tab"
+              aria-selected="true"
+            >
+              Ringkasan & Chat
+            </button>
+            <button
+              type="button"
+              id="tabCards"
+              class="tab-btn"
+              role="tab"
+              aria-selected="false"
+            >
+              Flashcard 3D
+              <span class="tab-count" id="cardTabBadge">0</span>
+            </button>
+          </div>
+          <span class="workspace-tip">Flashcard tersimpan lokal (0 token saat latihan)</span>
+        </div>
+
+        <!-- PANEL 1: CHAT & RINGKASAN -->
+        <div id="panelChat" class="tab-panel">
+          <div class="chat-messages" id="chatMessages">
+            <div class="empty-state">
+              <div class="empty-icon" aria-hidden="true">📝</div>
+              <p><strong>Belum ada diskusi</strong></p>
+              <p>Unggah PDF atau tempel catatan di sebelah kiri, lalu ringkasan dan ruang tanya jawab muncul di sini.</p>
+            </div>
+          </div>
+
+          <div class="quick-actions" id="quickActions" hidden>
+            <button
+              type="button"
+              class="chip"
+              data-q="Buatkan 3 soal latihan beserta pembahasan langkah demi langkah dari materi ini."
+            >
+              Buat 3 Soal Latihan
+            </button>
+            <button
+              type="button"
+              class="chip"
+              data-q="Jelaskan bagian yang paling sering membuat mahasiswa bingung menggunakan analogi sederhana."
+            >
+              Jelaskan Bagian Sulit
+            </button>
+            <button
+              type="button"
+              class="chip"
+              data-q="Rangkum seluruh rumus, definisi, dan syarat penting dalam bentuk daftar ringkas siap hafal."
+            >
+              Daftar Rumus Inti
+            </button>
+          </div>
+
+          <form id="chatForm" class="chat-input-bar">
+            <input
+              type="text"
+              id="questionInput"
+              placeholder="Unggah materi dulu untuk mulai bertanya..."
+              disabled
+              autocomplete="off"
+            />
+            <button type="submit" id="sendBtn" class="btn-primary btn-send" disabled>Kirim</button>
+          </form>
+        </div>
+
+        <!-- PANEL 2: FLASHCARD INTERAKTIF -->
+        <div id="panelCards" class="tab-panel" hidden>
+          <div class="fc-generator">
+            <select id="fcCount" aria-label="Jumlah kartu">
+              <option value="5">5 kartu</option>
+              <option value="8" selected>8 kartu</option>
+              <option value="10">10 kartu</option>
+              <option value="12">12 kartu</option>
+            </select>
+            <input
+              type="text"
+              id="fcTopic"
+              placeholder="Fokus topik (opsional, misal: limit kiri & kanan)"
+            />
+            <button type="button" id="genCardsBtn" class="btn-primary btn-gen">
+              Buat Flash Card
+            </button>
+          </div>
+
+          <p class="status-msg fc-status" id="fcStatus"></p>
+
+          <div class="fc-toolbar" id="fcToolbar" hidden>
+            <div class="fc-toolbar-left">
+              <button type="button" id="shuffleBtn" class="btn-chip">Acak</button>
+              <button type="button" id="filterBtn" class="btn-chip">Belum Paham Saja</button>
+              <button type="button" id="resetProgressBtn" class="btn-chip">Reset Skor</button>
+            </div>
+            <button type="button" id="openManualBtn" class="btn-chip btn-chip-accent">
+              + Kartu Manual (0 token)
+            </button>
+          </div>
+
+          <div class="fc-progress-wrap" id="fcProgressWrap" hidden>
+            <div class="fc-progress-meta">
+              <span id="fcProgressText">Kartu 1 dari 8</span>
+              <span id="fcMasteredText">0 paham</span>
+            </div>
+            <div class="fc-progress-track">
+              <div class="fc-progress-fill" id="fcProgressFill"></div>
+            </div>
+          </div>
+
+          <!-- Kosong -->
+          <div class="fc-empty" id="fcEmpty">
+            <div class="empty-icon" aria-hidden="true">🃏</div>
+            <p><strong>Dek flashcard masih kosong</strong></p>
+            <p>Klik <strong>Buat dengan AI</strong> (hanya 1 request untuk satu dek) atau buat kartu manual gratis tanpa kuota.</p>
+            <button type="button" id="emptyManualBtn" class="btn-ghost">+ Buat Kartu Manual</button>
+          </div>
+
+          <!-- Selesai filter semua paham -->
+          <div class="fc-empty" id="fcDone" hidden>
+            <div class="empty-icon" aria-hidden="true">🎉</div>
+            <p><strong>Semua kartu di daftar ini sudah kamu kuasai!</strong></p>
+            <p>Kamu bisa melihat semua kartu lagi atau reset skor untuk mengulang latihan.</p>
+            <div class="fc-done-actions">
+              <button type="button" id="fcDoneShowAllBtn" class="btn-ghost">Tampilkan Semua</button>
+              <button type="button" id="fcDoneResetBtn" class="btn-primary btn-inline">Ulangi dari Awal</button>
+            </div>
+          </div>
+
+          <!-- Stage 3D Flip Card -->
+          <div id="fcStage" hidden>
+            <div class="fc-scene">
+              <div class="fc-card" id="fcCard" tabindex="0" role="button" aria-label="Klik untuk membalik flashcard">
+                <!-- Sisi Depan -->
+                <div class="fc-face fc-front">
+                  <div class="fc-face-head">
+                    <span class="fc-tag" id="fcTagFront">Konsep</span>
+                    <span class="fc-side-label">PERTANYAAN</span>
+                    <button type="button" id="fcDeleteBtn" class="fc-icon-btn" title="Hapus kartu ini">✕</button>
+                  </div>
+
+                  <div class="fc-body" id="fcFrontText"></div>
+
+                  <div class="fc-hint-box" id="fcHintBox" hidden></div>
+
+                  <div class="fc-face-foot">
+                    <button type="button" id="fcHintBtn" class="fc-hint-btn" hidden>
+                      💡 Lihat Petunjuk
+                    </button>
+                    <span class="fc-flip-cue">Klik kartu / Spasi untuk membalik ↻</span>
+                  </div>
+                </div>
+
+                <!-- Sisi Belakang -->
+                <div class="fc-face fc-back">
+                  <div class="fc-face-head">
+                    <span class="fc-tag fc-tag-back" id="fcTagBack">Konsep</span>
+                    <span class="fc-side-label fc-side-back">JAWABAN</span>
+                    <span class="fc-card-num" id="fcCardCounter">1 / 8</span>
+                  </div>
+
+                  <div class="fc-body" id="fcBackText"></div>
+
+                  <div class="fc-face-foot fc-foot-center">
+                    <span class="fc-flip-cue fc-cue-light">Klik kartu / Spasi untuk kembali ke pertanyaan</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kontrol Navigasi & Penilaian -->
+            <!-- Kontrol Navigasi & Penilaian -->
+                <div class="fc-controls">
+                  <button type="button" id="fcPrevBtn" class="btn-nav">← Prev</button>
+                  <div class="fc-rate-group">
+                    <button type="button" id="fcReviewBtn" class="btn-rate btn-review" title="Pintasan keyboard: 1">
+                      Belum Paham <span id="reviewCount" class="count-badge">0</span>
+                    </button>
+                    <button type="button" id="fcKnownBtn" class="btn-rate btn-known" title="Pintasan keyboard: 2">
+                      Sudah Paham <span id="knownCount" class="count-badge">0</span>
+                    </button>
+                  </div>
+                  <button type="button" id="fcNextBtn" class="btn-nav">Next →</button>
+                </div>
+                
+            <p class="fc-shortcuts">Pintasan keyboard: <strong>Spasi</strong> balik • <strong>← →</strong> pindah • <strong>1 / 2</strong> tandai</p>
+          </div>
+
+          <!-- Daftar Semua Kartu -->
+          <div class="fc-grid-section" id="fcGridSection" hidden>
+            <h3>Semua Kartu</h3>
+            <div class="fc-grid" id="fcGrid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Tambah Kartu Manual -->
+  <div class="modal-backdrop" id="manualModal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+      <div class="modal-head">
+        <h3 id="manualTitle">Tambah Flashcard Manual</h3>
+        <button type="button" id="closeManualBtn" class="fc-icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <form id="manualForm">
+        <label class="field-label" for="mTag">Kategori (opsional)</label>
+        <input type="text" id="mTag" placeholder="Contoh: Rumus, Definisi, Bab 2" maxlength="28" />
+
+        <label class="field-label" for="mFront">Pertanyaan (Depan)</label>
+        <textarea id="mFront" rows="2" required placeholder="Contoh: Apa arti $\lim_{x \to a} f(x) = L$?"></textarea>
+
+        <label class="field-label" for="mHint">Petunjuk (opsional)</label>
+        <input type="text" id="mHint" placeholder="Misal: Ingat syarat kiri dan kanan..." />
+
+        <label class="field-label" for="mBack">Jawaban (Belakang)</label>
+        <textarea id="mBack" rows="3" required placeholder="Tulis jawaban singkat dan jelas..."></textarea>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelManualBtn" class="btn-ghost">Batal</button>
+          <button type="submit" class="btn-primary btn-inline">Simpan Kartu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
+  <script defer src="/script.js"></script>
+</body>
+</html>
